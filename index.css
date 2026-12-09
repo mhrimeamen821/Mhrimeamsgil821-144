@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glass Links</title>
+<style>
+/* ============================================================
+   Liquid Glass – Link Collection
+   iOS 26 風 Liquid Glass タブバー（アイコン／長押しスライド切替）
+   Single-file, no dependencies.
+   ============================================================ */
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root{
+  --glass-bg: rgba(255,255,255,.45);
+  --glass-bg-strong: rgba(255,255,255,.66);
+  --glass-stroke: rgba(255,255,255,.7);
+  --glass-stroke-soft: rgba(255,255,255,.4);
+  --ink: rgba(30,30,40,.92);
+  --ink-soft: rgba(30,30,40,.55);
+  --accent: #007AFF;
+  --accent-soft: rgba(0,122,255,.14);
+  --active-black: #16161a;      /* Apple の選択アイコンの黒 */
+  --spring: cubic-bezier(.32,1.32,.55,1);
+  --spring-soft: cubic-bezier(.3,1.15,.5,1);
+  --press: cubic-bezier(.34,1.2,.64,1);
+}
+html,body{ height:100%; }
+body{
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans",
+               "Noto Sans JP", "Segoe UI", sans-serif;
+  color: var(--ink);
+  overflow-x:hidden;
+  background: linear-gradient(120deg,#ffd9e8,#d6e6ff,#d9f7e8,#fff3c9,#e6dcff,#ffd9e8);
+  background-size: 300% 300%;
+  animation: hueShift 26s ease-in-out infinite;
+  min-height:100vh;
+}
+@keyframes hueShift{
+  0%   { background-position:0% 50%; filter:hue-rotate(0deg); }
+  50%  { background-position:100% 50%; filter:hue-rotate(28deg); }
+  100% { background-position:0% 50%; filter:hue-rotate(0deg); }
+}
+.orb{ position:fixed; border-radius:50%; filter:blur(90px); opacity:.5; pointer-events:none; z-index:0;
+      animation: float 18s ease-in-out infinite alternate; }
+.orb.a{ width:44vmax; height:44vmax; left:-12vmax; top:-10vmax; background:#ffb6d1; }
+.orb.b{ width:38vmax; height:38vmax; right:-10vmax; top:22vh;  background:#a8c8ff; animation-delay:-6s; }
+.orb.c{ width:36vmax; height:36vmax; left:22vw; bottom:-16vmax; background:#b3f0d4; animation-delay:-12s; }
+@keyframes float{ from{transform:translate(0,0) scale(1);} to{transform:translate(5vmax,-4vmax) scale(1.12);} }
+
+.wrap{ position:relative; z-index:1; max-width:820px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 16px) 16px 90px; }
+
+/* ---------- タブバー（iOS 26風：アイコンだけのフローティングガラス） ---------- */
+.tabbar{
+  position:sticky; top:calc(env(safe-area-inset-top) + 12px); z-index:50;
+  display:flex; align-items:center; padding:5px; border-radius:27px;
+  margin:6px auto 20px; max-width:440px; height:56px;
+  background:rgba(255,255,255,.34);
+  backdrop-filter:blur(32px) saturate(200%); -webkit-backdrop-filter:blur(32px) saturate(200%);
+  border:1px solid var(--glass-stroke-soft);
+  box-shadow:0 14px 38px rgba(50,50,100,.18), inset 0 1px 0 var(--glass-stroke), inset 0 -1px 0 rgba(255,255,255,.18);
+  transition: transform .45s var(--spring), box-shadow .45s var(--spring);
+  touch-action:none;
+}
+.tabbar.sliding{ transform:scale(1.03); box-shadow:0 20px 50px rgba(50,50,100,.26), inset 0 1px 0 var(--glass-stroke); }
+.tab-pill{
+  position:absolute; top:5px; left:0; height:calc(100% - 10px); border-radius:22px;
+  background:rgba(255,255,255,.6);
+  border:1px solid var(--glass-stroke);
+  box-shadow:0 6px 18px rgba(60,60,90,.16), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0,0,0,.03);
+  backdrop-filter:blur(34px) saturate(210%); -webkit-backdrop-filter:blur(34px) saturate(210%);
+  transition: transform .5s var(--spring), width .4s var(--spring);
+  will-change:transform,width;
+}
+@keyframes pillBurst{
+  0%{ transform:var(--pill-x) scale(1); }
+  35%{ transform:var(--pill-x) scale(1.16,.84); }
+  65%{ transform:var(--pill-x) scale(.95,1.06); }
+  100%{ transform:var(--pill-x) scale(1); }
+}
+.tabbar.burst .tab-pill{ animation:pillBurst .55s var(--spring); }
+.tab{
+  position:relative; z-index:1; flex:1; height:100%; display:grid; place-items:center;
+  border-radius:22px; cursor:pointer; user-select:none;
+  color:rgba(70,70,85,.48);
+  transition: transform .4s var(--press), color .3s;
+}
+.tab.pressing{ transform:scale(.84); }
+.tab.longpress{ transform:scale(.76); }
+.tab .ticon{ grid-area:1/1; display:grid; place-items:center; transition:opacity .28s ease, transform .45s var(--spring); }
+.tab .ticon svg{ width:25px; height:25px; display:block; }
+.tab .t-on{ opacity:0; transform:scale(.85); color:var(--active-black); }
+.tab.active{ color:rgba(70,70,85,.48); }
+.tab.active .t-on{ opacity:1; transform:scale(1.04); }
+.tab.active .t-off{ opacity:0; transform:scale(.85); }
+
+/* ---------- ページコンテンツ切替 ---------- */
+.page-stage{ position:relative; }
+.page{ display:none; }
+.page.enter{ display:block; animation:pageIn .55s var(--spring) both; }
+@keyframes pageIn{
+  from{ opacity:0; transform:translateY(16px) scale(.985); filter:blur(8px); }
+  to  { opacity:1; transform:translateY(0) scale(1); filter:blur(0); }
+}
+.page.leave{ display:block; position:absolute; inset:0; pointer-events:none; animation:pageOut .3s ease both; }
+@keyframes pageOut{
+  from{ opacity:1; transform:translateY(0) scale(1); filter:blur(0); }
+  to  { opacity:0; transform:translateY(-12px) scale(.99); filter:blur(6px); }
+}
+.section-title{ font-size:15px; font-weight:700; color:var(--ink-soft); margin:4px 4px 10px; letter-spacing:.04em; }
+
+.glass{
+  background:var(--glass-bg);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border:1px solid var(--glass-stroke-soft);
+  box-shadow: 0 8px 32px rgba(60,60,120,.12), inset 0 1px 0 var(--glass-stroke);
+  border-radius:22px;
+}
+
+/* ---------- ホーム ---------- */
+.hero{ padding:26px 22px; margin-bottom:14px; position:relative; overflow:hidden; }
+.hero::before{ content:""; position:absolute; inset:0 0 auto 0; height:55%;
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0)); pointer-events:none; }
+.hero h1{ font-size:clamp(24px,5vw,32px); font-weight:800; letter-spacing:.02em; margin-bottom:6px; }
+.hero p{ font-size:13.5px; color:var(--ink-soft); line-height:1.7; max-width:560px; }
+.hero .hint{ margin-top:12px; font-size:12px; color:var(--accent); font-weight:600; }
+.stats{ display:flex; gap:12px; margin-bottom:14px; }
+.stat{ flex:1; padding:14px 10px; text-align:center; }
+.stat b{ display:block; font-size:22px; font-weight:800; color:var(--accent); }
+.stat span{ font-size:11px; color:var(--ink-soft); font-weight:600; }
+.pickup{ margin-bottom:8px; }
+.pickup-row{ display:flex; gap:10px; overflow-x:auto; padding:2px 2px 8px; scrollbar-width:none; }
+.pickup-row::-webkit-scrollbar{ display:none; }
+
+/* ---------- Apple風 ガラスボタン（リンクカード / ミニ / 共有ボタン共通） ---------- */
+.applebtn{
+  position:relative; overflow:hidden; cursor:pointer; user-select:none;
+  background:rgba(255,255,255,.5);
+  backdrop-filter:blur(22px) saturate(180%); -webkit-backdrop-filter:blur(22px) saturate(180%);
+  border:1px solid var(--glass-stroke);
+  box-shadow:0 5px 16px rgba(40,40,80,.10), 0 1px 2px rgba(40,40,80,.05),
+             inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(0,0,0,.04);
+  transition: transform .35s var(--press), box-shadow .35s var(--press), background .25s, border-color .25s;
+  will-change:transform;
+}
+.applebtn::before{ content:""; position:absolute; inset:0 0 auto 0; height:52%; pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0)); }
+.applebtn.pressing{
+  transform:scale(.95);
+  background:rgba(255,255,255,.72);
+  box-shadow:0 2px 8px rgba(40,40,80,.14), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0,0,0,.04);
+}
+.applebtn.longpress{
+  transform:scale(.85);
+  background:rgba(255,255,255,.82);
+  border-color:rgba(0,122,255,.5);
+  box-shadow:0 0 0 6px rgba(0,122,255,.13), 0 12px 32px rgba(0,122,255,.25), inset 0 1px 0 #fff;
+}
+.applebtn .ripple{ position:absolute; border-radius:50%; background:rgba(0,122,255,.18);
+  transform:scale(0); animation:ripple .55s ease-out forwards; pointer-events:none; }
+@keyframes ripple{ to{ transform:scale(4); opacity:0; } }
+
+.card{
+  composes: applebtn;
+  padding:15px 16px 14px; border-radius:19px; text-decoration:none; color:var(--ink); display:block;
+}
+.card-top{ display:flex; align-items:center; gap:11px; margin-bottom:8px; }
+.fav{ width:38px; height:38px; flex:none; border-radius:11px; display:grid; place-items:center;
+  font-weight:800; font-size:15px; color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 3px 8px rgba(0,0,0,.12); }
+.card h3{ font-size:15px; font-weight:700; line-height:1.25; }
+.card .url{ font-size:11.5px; color:var(--ink-soft); word-break:break-all; }
+.card .desc{ font-size:12.5px; color:var(--ink-soft); margin-top:6px; line-height:1.5; }
+.badge{ position:absolute; top:11px; right:11px; font-size:10px; font-weight:700;
+  padding:3px 9px; border-radius:999px; color:var(--accent);
+  background:var(--accent-soft); border:1px solid rgba(0,122,255,.25); }
+.empty{ text-align:center; color:var(--ink-soft); padding:48px 0; font-size:14px; }
+
+.grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(235px,1fr)); gap:12px; }
+
+/* ミニカード */
+.mini{ flex:none; width:150px; padding:13px 14px; border-radius:17px; text-decoration:none; color:var(--ink); display:block; }
+.mini .fav{ width:30px; height:30px; border-radius:9px; margin-bottom:8px; font-size:12px; }
+.mini h3{ font-size:13px; font-weight:700; }
+.mini .url{ font-size:10.5px; color:var(--ink-soft); word-break:break-all; }
+
+/* カテゴリチップ */
+.chips{ display:flex; gap:8px; overflow-x:auto; padding:2px 2px 12px; scrollbar-width:none; }
+.chips::-webkit-scrollbar{ display:none; }
+.chip{
+  flex:none; padding:7px 15px; border-radius:999px; font-size:13px; font-weight:600;
+  color:var(--ink-soft); cursor:pointer; user-select:none; font-family:inherit;
+  background:rgba(255,255,255,.4);
+  backdrop-filter:blur(14px) saturate(160%); -webkit-backdrop-filter:blur(14px) saturate(160%);
+  border:1px solid var(--glass-stroke-soft);
+  box-shadow: inset 0 1px 0 var(--glass-stroke);
+  transition: transform .35s var(--press), background .3s, color .3s, box-shadow .35s var(--press);
+}
+.chip.pressing{ transform:scale(.9); }
+.chip.active{ background:var(--accent-soft); color:var(--accent); border-color:rgba(0,122,255,.35);
+  box-shadow: inset 0 1px 0 var(--glass-stroke), 0 4px 14px rgba(0,122,255,.18); }
+
+/* ---------- 検索・共有 ---------- */
+.searchbar{ display:flex; align-items:center; gap:10px; padding:13px 16px; margin-bottom:14px;
+  transition: box-shadow .35s var(--spring-soft), transform .35s var(--spring-soft); }
+.searchbar:focus-within{ box-shadow:0 10px 36px rgba(0,122,255,.16), inset 0 1px 0 var(--glass-stroke); transform:scale(1.012); }
+.searchbar svg{ flex:none; opacity:.5; }
+.searchbar input{ flex:1; border:none; outline:none; background:transparent; font-size:16px; color:var(--ink); font-family:inherit; }
+.searchbar input::placeholder{ color:var(--ink-soft); }
+.share{ padding:20px; }
+.share h2{ font-size:16px; font-weight:800; margin-bottom:4px; }
+.share p{ font-size:12.5px; color:var(--ink-soft); margin-bottom:14px; }
+.share-btns{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.sbtn{ display:flex; align-items:center; justify-content:center; gap:9px;
+  padding:13px 10px; border-radius:16px; font-size:13.5px; font-weight:700; cursor:pointer;
+  color:var(--ink); font-family:inherit; }
+.sbtn svg{ width:17px; height:17px; }
+
+/* ---------- トースト ---------- */
+.toast{
+  position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 26px); z-index:99;
+  transform:translateX(-50%) translateY(20px); opacity:0;
+  padding:11px 20px; border-radius:999px; font-size:13px; font-weight:600; color:var(--ink);
+  background:rgba(255,255,255,.72);
+  backdrop-filter:blur(20px) saturate(180%); -webkit-backdrop-filter:blur(20px) saturate(180%);
+  border:1px solid var(--glass-stroke);
+  box-shadow:0 10px 30px rgba(60,60,120,.2), inset 0 1px 0 #fff;
+  transition: transform .45s var(--spring), opacity .3s; pointer-events:none;
+}
+.toast.show{ transform:translateX(-50%) translateY(0); opacity:1; }
+
+footer{ text-align:center; margin-top:44px; font-size:11.5px; color:var(--ink-soft); }
+
+.tab,.chip,.card,.mini,.sbtn{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{ animation-duration:.001s !important; transition-duration:.001s !important; }
+}
+</style>
+<base target="_blank">
+</head>
+<body>
+<div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
+
+<div class="wrap">
+  <nav class="tabbar" id="tabbar" aria-label="ページ切り替え">
+    <div class="tab-pill" id="tabPill"></div>
+  </nav>
+
+  <div class="page-stage" id="stage"></div>
+
+  <footer>Glass Links — demo data · GitHub Pages ready</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= アイコン（非選択=アウトライン / 選択=塗り黒） ================= */
+const SVG = (inner) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+inner+'</svg>';
+const SVG_FILL = (path) => '<svg viewBox="0 0 24 24" fill="currentColor">'+path+'</svg>';
+
+const ICONS = {
+  home: {
+    off: SVG('<path d="m3 10.2 9-7.2 9 7.2"/><path d="M5.2 8.9V21h13.6V8.9"/><path d="M9.5 21v-5.5h5V21"/>'),
+    on:  SVG_FILL('<path d="M12 2.4 2.6 10h2.5v11h4.9v-6.2h4v6.2h4.9V10h2.5L12 2.4z"/>')
+  },
+  links: {
+    off: SVG('<path d="M10 13.2a4.4 4.4 0 0 0 6.6.5l2.9-2.9a4.4 4.4 0 0 0-6.2-6.2l-1.5 1.5"/><path d="M14 10.8a4.4 4.4 0 0 0-6.6-.5l-2.9 2.9a4.4 4.4 0 0 0 6.2 6.2l1.5-1.5"/>'),
+    on:  SVG_FILL('<path d="M8.6 10.3a5 5 0 0 1 0-7.1 5 5 0 0 1 7.1 0l.7.7-1.8 1.8-.7-.7a2.4 2.4 0 0 0-3.4 3.4l.7.7-1.7 1.7-.9-.5zm6.8 3.4a5 5 0 0 1 0 7.1 5 5 0 0 1-7.1 0l-.7-.7 1.8-1.8.7.7a2.4 2.4 0 0 0 3.4-3.4l-.7-.7 1.7-1.7.9.5zM7.2 9l1.8 1.8 6.8-6.8L14 2.2 7.2 9zm2.2 6-1.8-1.8-1.6 1.6a1.2 1.2 0 0 0 1.7 1.7L9.4 15z"/>')
+  },
+  search: {
+    off: SVG('<circle cx="11" cy="11" r="6.8"/><path d="m20 20-3.8-3.8"/>'),
+    on:  SVG_FILL('<path d="M10.8 3a7.8 7.8 0 1 0 4.6 14.1l4 4 1.7-1.7-4-4A7.8 7.8 0 0 0 10.8 3zm0 3.2a4.6 4.6 0 1 1 0 9.2 4.6 4.6 0 0 1 0-9.2z"/>')
+  }
+};
+
+const PAGES = [
+  { id:'home',   label:'ホーム' },
+  { id:'links',  label:'リンク集' },
+  { id:'search', label:'検索・共有' }
+];
+
+const LINKS = [
+  { cat:'ニュース',     name:'Hacker News',      url:'https://news.ycombinator.com', desc:'テック系の話題が集まる掲示板。', color:'#ff6600' },
+  { cat:'開発',       name:'GitHub',           url:'https://github.com', desc:'コードのホスティングと共同開発の定番。', color:'#24292f' },
+  { cat:'学習',       name:'MDN Web Docs',     url:'https://developer.mozilla.org', desc:'Web技術の公式級リファレンス。', color:'#1b1b1b' },
+  { cat:'ポータル',   name:'Zenn',             url:'https://zenn.dev', desc:'エンジニア向けの技術記事プラットフォーム。', color:'#3ea8ff' },
+  { cat:'学習',       name:'freeCodeCamp',     url:'https://www.freecodecamp.org', desc:'無料で学べるプログラミング学習サイト。', color:'#0a0a23' },
+  { cat:'開発',       name:'React',            url:'https://react.dev', desc:'UIライブラリReactの公式ドキュメント。', color:'#087ea4' },
+  { cat:'開発',       name:'TypeScript',       url:'https://www.typescriptlang.org', desc:'型付きJavaScriptの公式サイト。', color:'#3178c6' },
+  { cat:'開発',       name:'Can I Use',        url:'https://caniuse.com', desc:'ブラウザ対応状況を調べる。', color:'#c73737' },
+  { cat:'開発',       name:'npm',              url:'https://www.npmjs.com', desc:'JavaScriptパッケージレジストリ。', color:'#cb3837' },
+  { cat:'開発',       name:'Stack Overflow',   url:'https://stackoverflow.com', desc:'エラー解決の宝庫。', color:'#f48024' },
+  { cat:'開発',       name:'CodePen',          url:'https://codepen.io', desc:'ブラウザでHTML/CSS/JSを試せる。', color:'#000000' },
+  { cat:'デザイン',   name:'Lucide',           url:'https://lucide.dev', desc:'きれいなSVGアイコン集。', color:'#f56565' },
+  { cat:'デザイン',   name:'Coolors',          url:'https://coolors.co', desc:'配色パレットをさくっと生成。', color:'#0066ff' },
+  { cat:'デザイン',   name:'Google Fonts',     url:'https://fonts.google.com', desc:'無料で使えるWebフォント。', color:'#1a73e8' },
+  { cat:'デザイン',   name:'Tailwind Colors',  url:'https://tailwindcss.com/docs/customizing-colors', desc:'実用的なカラーパレット。', color:'#0ea5e9' },
+  { cat:'デザイン',   name:'Dribbble',         url:'https://dribbble.com', desc:'UIデザインのインスピレーション。', color:'#ea4c89' },
+  { cat:'ツール',     name:'JSON Formatter',   url:'https://jsonformatter.org', desc:'JSONの整形・検証。', color:'#2e7d32' },
+  { cat:'ツール',     name:'regex101',         url:'https://regex101.com', desc:'正規表現の検証と解説。', color:'#1a1a2e' },
+  { cat:'ツール',     name:'GitHub Gist',      url:'https://gist.github.com', desc:'コード片を手軽に共有。', color:'#24292f' },
+  { cat:'ツール',     name:'TinyPNG',          url:'https://tinypng.com', desc:'画像を圧縮して軽くする。', color:'#8cc63f' },
+  { cat:'ツール',     name:'Excalidraw',       url:'https://excalidraw.com', desc:'手書き風の図を手軽に描く。', color:'#6965db' }
+];
+
+/* ================= 状態 ================= */
+let currentPage = 'home';
+let activeCat = 'すべて';
+
+const tabbar = document.getElementById('tabbar');
+const pill   = document.getElementById('tabPill');
+const stage  = document.getElementById('stage');
+const toastEl= document.getElementById('toast');
+
+/* ================= タブ生成（アイコンのみ） ================= */
+PAGES.forEach((p,i)=>{
+  const el = document.createElement('div');
+  el.className = 'tab' + (i===0?' active':'');
+  el.dataset.page = p.id;
+  el.innerHTML = '<span class="ticon t-off">'+ICONS[p.id].off+'</span>' +
+                 '<span class="ticon t-on">'+ICONS[p.id].on+'</span>';
+  el.title = p.label;
+  tabbar.appendChild(el);
+});
+const tabs = [...tabbar.querySelectorAll('.tab')];
+let visualIdx = 0; // ピル＆黒アイコンの表示位置（スライド中もここを更新）
+
+function pillTo(idx, instant){
+  visualIdx = idx;
+  const tab = tabs[idx];
+  const r = tab.getBoundingClientRect(), br = tabbar.getBoundingClientRect();
+  pill.style.width = r.width + 'px';
+  pill.style.setProperty('--pill-x', 'translateX('+(r.left-br.left)+'px)');
+  if(instant){
+    pill.style.transition='none';
+    pill.style.transform='translateX('+(r.left-br.left)+'px)';
+    requestAnimationFrame(()=>{ pill.style.transition=''; });
+  }else{
+    pill.style.transform='translateX('+(r.left-br.left)+'px)';
+  }
+}
+
+function setActiveVisual(idx){
+  tabs.forEach((t,i)=>t.classList.toggle('active', i===idx));
+  pillTo(idx, false);
+}
+
+/* ================= ページ切替 ================= */
+function switchPage(id, viaLongPress){
+  if(id===currentPage && stage.children.length) return;
+  const old = stage.querySelector('.page.enter');
+  currentPage = id;
+  const idx = PAGES.findIndex(p=>p.id===id);
+  setActiveVisual(idx);
+  if(viaLongPress){
+    tabbar.classList.remove('burst'); void tabbar.offsetWidth; tabbar.classList.add('burst');
+    vibrate(14);
+  }
+  renderPage();
+  if(old){
+    old.classList.remove('enter'); old.classList.add('leave');
+    setTimeout(()=>old.remove(), 320);
+  }
+}
+
+/* ================= 各ページの描画 ================= */
+function cardHTML(l){
+  return '<div class="card-top">' +
+    '<div class="fav" style="background:'+l.color+'">'+l.name.charAt(0)+'</div>' +
+    '<div><h3>'+l.name+'</h3><div class="url">'+l.url.replace(/^https?:\/\//,'')+'</div></div>' +
+  '</div>' +
+  '<div class="desc">'+l.desc+'</div>' +
+  '<span class="badge">'+l.cat+'</span>';
+}
+
+function makeCard(l){
+  const a = document.createElement('a');
+  a.className = 'card applebtn';
+  a.href = l.url; a.target = '_blank'; a.rel = 'noopener';
+  a.innerHTML = cardHTML(l);
+  cardPressable(a);
+  return a;
+}
+
+function renderPage(){
+  const el = document.createElement('div');
+  el.className = 'page enter';
+  stage.appendChild(el);
+
+  if(currentPage==='home'){
+    const cats = new Set(LINKS.map(l=>l.cat)).size;
+    const picks = [LINKS[1], LINKS[3], LINKS[11], LINKS[19]];
+    el.innerHTML =
+      '<div class="glass hero">' +
+        '<h1>Glass Links</h1>' +
+        '<p>よく使うサイトをひとまとめにした、Liquid Glass風のリンク集です。' +
+        '下のバーをタップでページを切り替えられます。バーを長押ししたまま左右にスライドさせると、' +
+        '指に合わせてアイコンが選ばれて離したタイミングで切り替わります。</p>' +
+        '<div class="hint">→ 選択中のアイコンは黒く反転します</div>' +
+      '</div>' +
+      '<div class="stats">' +
+        '<div class="glass stat"><b>'+LINKS.length+'</b><span>リンク</span></div>' +
+        '<div class="glass stat"><b>'+cats+'</b><span>カテゴリ</span></div>' +
+        '<div class="glass stat"><b>3</b><span>ページ</span></div>' +
+      '</div>' +
+      '<div class="pickup"><div class="section-title">ピックアップ</div>' +
+      '<div class="pickup-row" data-pickup></div></div>';
+    const row = el.querySelector('[data-pickup]');
+    picks.forEach(l=>{
+      const a = document.createElement('a');
+      a.className = 'mini applebtn';
+      a.href = l.url; a.target='_blank'; a.rel='noopener';
+      a.innerHTML = '<div class="fav" style="background:'+l.color+'">'+l.name.charAt(0)+'</div>' +
+        '<h3>'+l.name+'</h3><div class="url">'+l.url.replace(/^https?:\/\//,'')+'</div>';
+      cardPressable(a);
+      row.appendChild(a);
+    });
+  }
+
+  if(currentPage==='links'){
+    el.innerHTML = '<div class="section-title">リンク集</div>' +
+      '<div class="chips" data-chips></div>' +
+      '<div class="grid" data-grid></div>';
+    const cats = ['すべて', ...new Set(LINKS.map(l=>l.cat))];
+    const chipsEl = el.querySelector('[data-chips]');
+    cats.forEach(c=>{
+      const b = document.createElement('button');
+      b.className = 'chip' + (c===activeCat?' active':'');
+      b.textContent = c;
+      bindPress(b, { onTap(){ activeCat=c; [...chipsEl.children].forEach(x=>x.classList.toggle('active',x.textContent===c)); renderGrid(); } });
+      chipsEl.appendChild(b);
+    });
+    renderGrid();
+    function renderGrid(){
+      const grid = el.querySelector('[data-grid]');
+      grid.innerHTML = '';
+      LINKS.filter(l=>activeCat==='すべて' || l.cat===activeCat)
+           .forEach(l=>grid.appendChild(makeCard(l)));
+    }
+  }
+
+  if(currentPage==='search'){
+    el.innerHTML =
+      '<div class="section-title">検索・共有</div>' +
+      '<div class="glass searchbar">' +
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+        '<input type="search" placeholder="リンクを検索…" autocomplete="off" data-search>' +
+      '</div>' +
+      '<div class="grid" data-results style="margin-bottom:16px"></div>' +
+      '<div class="glass share">' +
+        '<h2>このサイトを共有</h2>' +
+        '<p>友達に Glass Links を紹介しよう。</p>' +
+        '<div class="share-btns">' +
+          '<button class="sbtn applebtn" data-share="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>リンクをコピー</button>' +
+          '<button class="sbtn applebtn" data-share="x"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>Xでポスト</button>' +
+          '<button class="sbtn applebtn" data-share="line"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 5.64 2 10.13c0 4.03 3.55 7.39 8.35 8.04.33.07.77.22.88.5.1.25.07.64.04.89l-.14.86c-.04.25-.19.98.86.53 1.05-.44 5.66-3.34 7.72-5.73 1.43-1.58 2.29-3.57 2.29-5.69C22 5.64 17.52 2 12 2z"/></svg>LINEで送る</button>' +
+          '<button class="sbtn applebtn" data-share="native"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>その他</button>' +
+        '</div>' +
+      '</div>';
+    const input = el.querySelector('[data-search]');
+    const results = el.querySelector('[data-results]');
+    const doSearch = ()=>{
+      const q = input.value.trim().toLowerCase();
+      results.innerHTML = '';
+      const list = q ? LINKS.filter(l=>(l.name+l.url+l.desc+l.cat).toLowerCase().includes(q)) : [];
+      if(q && !list.length){ results.innerHTML = '<div class="empty">「'+input.value+'」に一致するリンクが見つかりません</div>'; return; }
+      list.forEach(l=>results.appendChild(makeCard(l)));
+    };
+    input.addEventListener('input', doSearch);
+
+    el.querySelectorAll('[data-share]').forEach(btn=>{
+      bindPress(btn, { onTap(){
+        const kind = btn.dataset.share;
+        if(kind==='copy'){
+          const done = ()=>toast('リンクをコピーしました');
+          if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(location.href).then(done).catch(()=>fallbackCopy(done)); }
+          else fallbackCopy(done);
+        }
+        if(kind==='x'){ window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent('Glass Links')+'&url='+encodeURIComponent(location.href), '_blank'); }
+        if(kind==='line'){ window.open('https://line.me/R/msg/text/?'+encodeURIComponent('Glass Links '+location.href), '_blank'); }
+        if(kind==='native'){
+          if(navigator.share){ navigator.share({title:'Glass Links', url:location.href}).catch(()=>{}); }
+          else toast('この端末では共有メニューが使えません');
+        }
+      }});
+    });
+    function fallbackCopy(done){
+      const ta = document.createElement('textarea');
+      ta.value = location.href; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); done(); }catch(_){ toast('コピーできませんでした'); }
+      ta.remove();
+    }
+  }
+}
+
+/* ================= トースト ================= */
+let toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>toastEl.classList.remove('show'), 2200);
+}
+
+/* ================= 押下アニメーション ================= */
+const LONG_MS = 300;
+const vibrate = ms => { if(navigator.vibrate){ try{ navigator.vibrate(ms); }catch(_){} } };
+
+function bindPress(el, opts){
+  const { onTap, onLong } = opts || {};
+  let timer = null, isLong = false;
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('pointerdown', e => {
+    if(e.button !== undefined && e.button > 0) return;
+    isLong = false;
+    try{ el.setPointerCapture(e.pointerId); }catch(_){}
+    el.classList.add('pressing');
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      isLong = true;
+      el.classList.add('longpress');
+      vibrate(12);
+      if(onLong) onLong();
+    }, LONG_MS);
+  });
+  const finish = () => {
+    clearTimeout(timer); timer = null;
+    el.classList.remove('pressing','longpress');
+    if(!isLong && onTap) onTap();
+  };
+  el.addEventListener('pointerup', finish);
+  el.addEventListener('pointercancel', () => {
+    clearTimeout(timer); timer = null;
+    el.classList.remove('pressing','longpress');
+  });
+}
+
+/* ================= タブバー：タップ切替 / 長押しスライド切替 ================= */
+function tabIndexFromX(clientX){
+  const r = tabbar.getBoundingClientRect();
+  const i = Math.floor((clientX - r.left) / r.width * PAGES.length);
+  return Math.max(0, Math.min(PAGES.length - 1, i));
+}
+
+let slideTimer = null, sliding = false, slideIdx = 0, downX = 0, moved = false, downIdx = 0;
+
+tabbar.addEventListener('contextmenu', e => e.preventDefault());
+tabbar.addEventListener('pointerdown', e => {
+  if(e.button !== undefined && e.button > 0) return;
+  try{ tabbar.setPointerCapture(e.pointerId); }catch(_){}
+  downX = e.clientX; moved = false; sliding = false;
+  downIdx = tabIndexFromX(e.clientX);
+  slideIdx = downIdx;
+  tabs.forEach((t,i)=>t.classList.toggle('pressing', i===downIdx));
+  clearTimeout(slideTimer);
+  slideTimer = setTimeout(() => {
+    sliding = true;
+    tabbar.classList.add('sliding');
+    setActiveVisual(slideIdx);
+    vibrate(10);
+  }, LONG_MS);
+});
+tabbar.addEventListener('pointermove', e => {
+  if(!e.pressure && e.pointerType === 'mouse' && e.buttons === 0) return;
+  if(Math.abs(e.clientX - downX) > 12 && !sliding){ // 長押し前の大きな移動はキャンセル
+    moved = true;
+    clearTimeout(slideTimer);
+    tabs.forEach(t=>t.classList.remove('pressing'));
+  }
+  if(sliding){
+    const idx = tabIndexFromX(e.clientX);
+    if(idx !== slideIdx){
+      slideIdx = idx;
+      setActiveVisual(idx);
+      vibrate(5);
+    }
+  }
+});
+tabbar.addEventListener('pointerup', e => {
+  clearTimeout(slideTimer);
+  tabs.forEach(t=>t.classList.remove('pressing','longpress'));
+  const wasSliding = sliding;
+  sliding = false;
+  tabbar.classList.remove('sliding');
+  if(wasSliding){
+    switchPage(PAGES[slideIdx].id, true);   // 長押しスライド → 離して切替
+  }else if(!moved){
+    const idx = tabIndexFromX(e.clientX);
+    if(PAGES[idx].id !== currentPage) switchPage(PAGES[idx].id, false);
+  }
+});
+tabbar.addEventListener('pointercancel', () => {
+  clearTimeout(slideTimer);
+  sliding = false; moved = false;
+  tabbar.classList.remove('sliding');
+  tabs.forEach(t=>t.classList.remove('pressing','longpress'));
+  setActiveVisual(PAGES.findIndex(p=>p.id===currentPage));
+});
+
+/* カード・ボタン共通 */
+function cardPressable(card){
+  card.addEventListener('pointerdown', e => {
+    if(e.button !== undefined && e.button > 0) return;
+    const r = card.getBoundingClientRect();
+    const s = document.createElement('span');
+    s.className = 'ripple';
+    const d = Math.max(r.width, r.height);
+    s.style.width = s.style.height = d + 'px';
+    s.style.left = (e.clientX - r.left - d/2) + 'px';
+    s.style.top  = (e.clientY - r.top  - d/2) + 'px';
+    card.appendChild(s);
+    setTimeout(() => s.remove(), 600);
+  });
+  bindPress(card, {});
+}
+
+/* ================= 初期化 ================= */
+window.addEventListener('resize', ()=>pillTo(PAGES.findIndex(p=>p.id===currentPage), true));
+pillTo(0, true);
+switchPage('home', false);
+</script>
+</body>
+</html>
